@@ -1,0 +1,5 @@
+interface:
+  display_name: "How"
+  short_description: "how does X work?"
+policy:
+  allow_implicit_invocation: false

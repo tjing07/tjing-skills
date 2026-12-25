@@ -1,0 +1,5 @@
+interface:
+  display_name: english-vocab-anki
+  short_description: "把英语单词整理成精装 Anki 牌组 .apkg，可直接导入 AnkiDroid/Anki。"
+policy:
+  allow_implicit_invocation: false
