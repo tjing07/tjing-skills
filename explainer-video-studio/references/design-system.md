@@ -244,7 +244,7 @@ Every `video.html` MUST:
 3. Expose `window.__READY__` (see §4.1) when images are present.
 4. Wrap long single-line Chinese subtitles (>15 chars for 9:16 width) cleanly at punctuation marks (`，、：！？—`) so subtitles never clip off left/right margins.
 5. Keep every SVG text badge/pill wide enough (`width >= charCount * fontSize + 64`) so text never touches pill edges.
-6. An element created inside a group that is itself animated must be animated in that group's **local** coordinates (0,0 = group origin). Absolute stage coordinates double-apply the parent transform and throw the element off-canvas.
+6. A group that carries a **positioning** transform (a card placed at x,y, a translated panel) must have its children animated in the group's **local** coordinates (0,0 = group origin) — absolute stage coordinates double-apply the parent transform and throw the element off-canvas. A container whose only transform is a transient entrance offset (e.g. a chapter root that fades/rises in) may keep absolute children: the offset simply adds to the entrance.
 
 ## 8. Visual QA Checklist (run before full render)
 
