@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<!-- 参考示例：改写文案、尺寸与 assets.js 里的插画 id 即可复用。
+     结构：暖色渐变背景 + 标题两行（奶油/金色描边）+ 两张圆角裁切插画 + 每图两个短标签。
+     本页是静态页面：一次性构建，不暴露 renderAt。 -->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>成长型思维 · 3:4 封面</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #FFF5E4; overflow: hidden; }
+  #stage {
+    position: relative; width: 1242px; height: 1656px; overflow: hidden;
+    background: radial-gradient(ellipse 100% 75% at 50% 34%, #FFFDF8 0%, #FFF5E4 55%, #FCEBD0 100%);
+    font-family: "PingFang SC", "Hiragino Sans GB", "Heiti SC", "STHeiti", "Microsoft YaHei", sans-serif;
+  }
+  .blob { position: absolute; border-radius: 50%; }
+  #blob-a { left: -230px; top: 40px; width: 720px; height: 720px; background: radial-gradient(circle, rgba(254,243,199,.95) 0%, rgba(254,243,199,0) 70%); }
+  #blob-b { right: -270px; top: 680px; width: 780px; height: 780px; background: radial-gradient(circle, rgba(255,228,230,.9) 0%, rgba(255,228,230,0) 70%); }
+  #blob-c { left: -210px; bottom: 100px; width: 680px; height: 680px; background: radial-gradient(circle, rgba(224,242,254,.95) 0%, rgba(224,242,254,0) 70%); }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="blob" id="blob-a"></div>
+  <div class="blob" id="blob-b"></div>
+  <div class="blob" id="blob-c"></div>
+  <svg id="scene" width="1242" height="1656" viewBox="0 0 1242 1656">
+    <defs>
+      <filter id="shadow" x="-10%" y="-10%" width="120%" height="130%">
+        <feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#B4783C" flood-opacity="0.15"/>
+      </filter>
+      <filter id="shadowSm" x="-20%" y="-20%" width="140%" height="150%">
+        <feDropShadow dx="0" dy="6" stdDeviation="7" flood-color="#B4783C" flood-opacity="0.16"/>
+      </filter>
+      <linearGradient id="lavGrad" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0" stop-color="#A78BFA"/><stop offset="1" stop-color="#7C3AED"/>
+      </linearGradient>
+      <linearGradient id="subGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#FFF6E5"/>
+      </linearGradient>
+      <linearGradient id="goldGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#FEF08A"/><stop offset="0.5" stop-color="#FBBF24"/><stop offset="1" stop-color="#EA580C"/>
+      </linearGradient>
+      <filter id="textShadow" x="-10%" y="-10%" width="120%" height="130%">
+        <feDropShadow dx="0" dy="10" stdDeviation="8" flood-color="#5C3D2E" flood-opacity="0.26"/>
+      </filter>
+    </defs>
+  </svg>
+</div>
+
+<script src="assets.js"></script>
+<script>
+const ASSETS = window.__ASSETS__ || {};
+const NS = 'http://www.w3.org/2000/svg';
+const svg = document.getElementById('scene');
+const defs = svg.querySelector('defs');
+let clipSeq = 0;
+
+function el(tag, attrs, parent) {
+  const e = document.createElementNS(NS, tag);
+  if (attrs) for (const k in attrs) if (attrs[k] !== null && attrs[k] !== undefined) e.setAttribute(k, attrs[k]);
+  (parent || svg).appendChild(e);
+  return e;
+}
+function text(parent, x, y, str, o = {}) {
+  const a = {
+    x, y,
+    'text-anchor': o.anchor || 'middle',
+    'font-size': o.size || 40,
+    'font-weight': o.weight || 900,
+    'dominant-baseline': 'central',
+    fill: o.fill || '#5C3D2E',
+  };
+  if (o.stroke) {
+    a.stroke = o.stroke;
+    a['stroke-width'] = o.sw || 10;
+    a['paint-order'] = 'stroke fill';
+    a['stroke-linejoin'] = 'round';
+  }
+  if (o.filter) a.filter = o.filter;
+  const e = el('text', a, parent);
+  e.textContent = str;
+  return e;
+}
+let _scratch = null;
+function measure(str, size, weight) {
+  if (!_scratch) _scratch = el('text', { x: -5000, y: -5000, 'font-size': 40, 'font-weight': 900 });
+  _scratch.setAttribute('font-size', size);
+  _scratch.setAttribute('font-weight', weight || 900);
+  _scratch.textContent = str;
+  return _scratch.getComputedTextLength();
+}
+function pill(parent, cx, cy, label, o = {}) {
+  const size = o.size || 40, weight = o.weight || 900;
+  const padX = o.padX === undefined ? 36 : o.padX;
+  const h = o.h || size + 40;
+  const w = measure(label, size, weight) + padX * 2;
+  const g = el('g', { transform: `translate(${cx},${cy})` }, parent);
+  el('rect', { x: -w / 2, y: -h / 2, width: w, height: h, rx: h / 2, fill: o.fill || '#FFF6E6', filter: o.flat ? null : 'url(#shadowSm)' }, g);
+  text(g, 0, 1, label, { size, weight, fill: o.color || '#5C3D2E' });
+  return g;
+}
+function frame(parent, x, y, w, h, o) {
+  const g = el('g', { transform: `rotate(${o.rot} ${x + w / 2} ${y + h / 2})` }, parent);
+  el('rect', { x, y, width: w, height: h, rx: 56, fill: o.tint, filter: 'url(#shadow)' }, g);
+  const id = 'coverClip' + (++clipSeq);
+  const cp = el('clipPath', { id }, defs);
+  el('rect', { x, y, width: w, height: h, rx: 56 }, cp);
+  const inner = el('g', { 'clip-path': `url(#${id})` }, g);
+  el('rect', { x, y, width: w, height: h, rx: 56, fill: o.tint }, inner);
+  if (ASSETS[o.img]) {
+    el('image', { href: ASSETS[o.img], x, y, width: w, height: h, preserveAspectRatio: 'xMidYMid slice' }, inner);
+  }
+  pill(g, x + w / 2, y, o.topLabel, { size: 46, h: 86, padX: 38, fill: o.topFill, color: o.topColor });
+  pill(g, x + w / 2, y + h, o.bottomLabel, { size: 58, h: 104, padX: 46, fill: o.bottomFill, color: '#FFFFFF' });
+  return g;
+}
+
+/* ---------- cover content: title + two contrasting kids ---------- */
+text(svg, 621, 300, '别只夸孩子', { size: 148, weight: 900, fill: 'url(#subGrad)', stroke: '#5C3D2E', sw: 22, filter: 'url(#textShadow)' });
+text(svg, 621, 480, '“真聪明”', { size: 186, weight: 900, fill: 'url(#goldGrad)', stroke: '#4A2C1D', sw: 24, filter: 'url(#textShadow)' });
+
+frame(svg, 70, 680, 530, 660, {
+  rot: -3, img: 'child_easy', tint: '#FFF1F2',
+  topLabel: '被夸聪明', topFill: '#FFE4E6', topColor: '#BE123C',
+  bottomLabel: '怕输', bottomFill: '#FB7185',
+});
+frame(svg, 642, 710, 530, 660, {
+  rot: 3, img: 'child_challenge', tint: '#ECFDF5',
+  topLabel: '被夸努力', topFill: '#D1FAE5', topColor: '#047857',
+  bottomLabel: '想赢', bottomFill: '#10B981',
+});
+</script>
+</body>
+</html>

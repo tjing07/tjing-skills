@@ -12,7 +12,7 @@
 import { createRequire } from 'node:module'
 import fs from 'node:fs'
 import path from 'node:path'
-import { spawn } from 'node:child_process'
+import { spawn, execSync } from 'node:child_process'
 import { pathToFileURL } from 'node:url'
 
 function parseArgs(argv) {
@@ -25,6 +25,17 @@ function parseArgs(argv) {
     }
   }
   return out
+}
+
+function globalNodeModules() {
+  const dirs = []
+  try {
+    const out = execSync('npm root -g', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
+    if (out) dirs.push(out)
+  } catch {}
+  dirs.push('/opt/homebrew/lib/node_modules', '/usr/local/lib/node_modules')
+  for (const p of (process.env.NODE_PATH || '').split(path.delimiter)) if (p) dirs.push(p)
+  return [...new Set(dirs)].filter(d => fs.existsSync(d))
 }
 
 function loadPuppeteer(projectDir) {
@@ -53,6 +64,15 @@ function loadPuppeteer(projectDir) {
     if (fs.existsSync(d)) {
       const req = createRequire(path.join(d, 'package.json'))
       return req(d)
+    }
+  }
+  // Global npm install fallback (macOS / Linux): npm root -g, NODE_PATH, Homebrew
+  for (const root of globalNodeModules()) {
+    for (const name of ['puppeteer-core', 'puppeteer']) {
+      if (!fs.existsSync(path.join(root, name))) continue
+      try {
+        return createRequire(path.join(root, 'noop.js'))(name)
+      } catch {}
     }
   }
   throw new Error('Could not find puppeteer-core or puppeteer. Install via: npm install -g puppeteer-core')
@@ -101,6 +121,7 @@ async function main() {
       '--no-sandbox',
       '--disable-setuid-sandbox',
       '--disable-gpu-sandbox',
+      '--allow-file-access-from-files',
       `--window-size=${W},${H}`,
       '--hide-scrollbars',
       '--force-device-scale-factor=1',
@@ -110,7 +131,28 @@ async function main() {
 
   const page = await browser.newPage()
   await page.goto(pathToFileURL(htmlFile).href, { waitUntil: 'load' })
-  await page.evaluate(() => document.fonts.ready)
+  // Wait for fonts AND every AI illustration (assets/*.png) to be fully decoded,
+  // otherwise the first frames can capture blank <img>/<image> boxes.
+  await page.evaluate(async () => {
+    if (document.fonts && document.fonts.ready) await document.fonts.ready
+    if (window.__READY__) await window.__READY__
+    await Promise.all(
+      [...document.images].map(img =>
+        img.decode ? img.decode().catch(() => {}) : Promise.resolve()
+      )
+    )
+  })
+
+  // Render one deterministic frame at time t, making sure any image that the
+  // scene created lazily is decoded before the screenshot is taken.
+  const renderFrame = t => page.evaluate(async ts => {
+    window.renderAt(ts)
+    await Promise.all(
+      [...document.images].map(img =>
+        img.decode ? img.decode().catch(() => {}) : Promise.resolve()
+      )
+    )
+  }, t)
 
   if (args.preview) {
     const prevDir = path.join(projectDir, 'previews')
@@ -128,7 +170,7 @@ async function main() {
     }
 
     for (const [name, t] of shots) {
-      await page.evaluate(ts => window.renderAt(ts), t)
+      await renderFrame(t)
       const out = path.join(prevDir, `${name}.png`)
       await page.screenshot({ path: out, type: 'png' })
       console.log(`PREVIEW ${out} (t=${t.toFixed(2)}s)`)
@@ -156,7 +198,7 @@ async function main() {
   const t0 = Date.now()
   for (let i = 0; i < totalFrames; i++) {
     const t = i / FPS
-    await page.evaluate(ts => window.renderAt(ts), t)
+    await renderFrame(t)
     const buf = await page.screenshot({ type: 'jpeg', quality: 94 })
     if (!ff.stdin.write(buf)) {
       await new Promise(res => ff.stdin.once('drain', res))
